@@ -3,14 +3,28 @@ import google.generativeai as genai
 import os
 from dotenv import load_dotenv
 
+# Load local .env (works locally)
 load_dotenv()
 
-genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
+# Get API key (Local first, then Streamlit Cloud)
+api_key = os.getenv("GEMINI_API_KEY")
 
+if not api_key:
+    try:
+        api_key = st.secrets["GEMINI_API_KEY"]
+    except Exception:
+        st.error("❌ Gemini API Key not found.")
+        st.stop()
+
+# Configure Gemini
+genai.configure(api_key=api_key)
+
+# Create model
 model = genai.GenerativeModel("gemini-2.5-flash")
 
-st.title("🏆 Sports Quiz Agent")
+# ---------------- UI ----------------
 
+st.title("🏆 Sports Quiz Agent")
 st.write("Ask me anything about sports!")
 
 question = st.text_input("Enter your question")
@@ -25,23 +39,31 @@ sports_keywords = [
 
 if st.button("Ask"):
 
-    if not any(word in question.lower() for word in sports_keywords):
+    if question.strip() == "":
+        st.warning("Please enter a question.")
+
+    elif not any(word in question.lower() for word in sports_keywords):
         st.warning("I can answer only sports-related questions.")
 
     else:
         prompt = f"""
 You are a Sports Quiz Agent.
 
-Answer ONLY sports-related questions.
-
-If the question is not related to sports, reply exactly:
-
+Rules:
+- Answer ONLY sports-related questions.
+- If the question is not about sports, reply exactly:
 I can answer only sports-related questions.
+- Keep answers short and accurate.
 
 Question:
 {question}
 """
 
-        response = model.generate_content(prompt)
+        try:
+            with st.spinner("Thinking..."):
+                response = model.generate_content(prompt)
 
-        st.success(response.text)
+            st.success(response.text)
+
+        except Exception as e:
+            st.error(f"❌ Error: {e}")
